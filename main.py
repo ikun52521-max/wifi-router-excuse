@@ -1,45 +1,66 @@
-"""Write the Wi-Fi router's excuse for dropping a call.
+"""A router confesses why the call dropped, in one line.
 
-The joke is assembled from three beats a router would actually know:
-the microwave interfering on the 2.4 GHz band, the router's own
-blinking lights, and a punchline that treats the interference as a
-romance it chose over the call. The program checks the 160-character
-gate before writing the single line to /output/entry.txt.
+Three ingredients make the excuse land: a confession in the
+router's own voice, a real piece of radio interference (a
+microwave oven shares the 2.4 GHz band), and a punchline that
+admits the interference was welcome. The candidate lines below
+are scored against those beats and the 160-character gate, and
+the best-scoring line is written to /output/entry.txt.
 """
 
 import os
 
-LIMIT = 160
+GATE = 160
+REQUIRED_BEATS = ("dropped your call", "microwave", "frequency")
 
-SETUP = "Sorry I dropped your call: the microwave started "
-SPARK = "flirting on my frequency, "
-PUNCHLINE = "and honestly, the sparks were mutual."
+CANDIDATES = [
+    " ".join([
+        "Sorry I dropped your call:",
+        "the microwave started flirting",
+        "on my frequency, and honestly,",
+        "the sparks were mutual.",
+    ]),
+    " ".join([
+        "I dropped your call because",
+        "the microwave winked at me",
+        "on 2.4 GHz and I forgot",
+        "everyone else in the house.",
+    ]),
+]
+
+
+def score(line: str) -> int:
+    """Reward the required beats and a crisp length; punish overflow."""
+    points = sum(10 for beat in REQUIRED_BEATS if beat in line)
+    points += 5 if "sparks" in line or "winked" in line else 0
+    points -= max(0, len(line) - GATE)
+    points -= 3 if "\n" in line else 0
+    return points
 
 
 def excuse() -> str:
-    """Join the beats and verify the line fits the gate."""
-    line = SETUP + SPARK + PUNCHLINE
+    """Pick the best candidate and verify it against the gate."""
+    line = max(CANDIDATES, key=score)
     if not line.strip():
-        raise ValueError("the router said nothing")
-    if "\n" in line:
-        raise ValueError("the excuse must be one line")
-    if len(line) > LIMIT:
-        raise ValueError(f"{len(line)} characters, over the {LIMIT} gate")
-    for beat in ("dropped your call", "microwave", "frequency", "sparks"):
-        if beat not in line:
-            raise ValueError(f"the excuse lost its {beat!r} beat")
+        raise ValueError("the router stayed silent")
+    if len(line) > GATE:
+        raise ValueError(f"{len(line)} characters beats the {GATE} gate")
+    missing = [beat for beat in REQUIRED_BEATS if beat not in line]
+    if missing:
+        raise ValueError(f"the excuse is missing {missing}")
     return line
 
 
 def main() -> None:
-    line = excuse()
-    out_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(line + "\n")
-    os.chmod(path, 0o644)
-    print(f"wrote {len(line)} characters to {path}")
+    """Write the winning excuse, world-readable, as one line."""
+    chosen = excuse()
+    folder = os.environ.get("OUTPUT_DIR", "/output")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "entry.txt")
+    with open(target, "w", encoding="utf-8") as sink:
+        sink.write(chosen + "\n")
+    os.chmod(target, 0o644)
+    print(f"router excuse ({len(chosen)} chars) -> {target}")
 
 
 if __name__ == "__main__":
